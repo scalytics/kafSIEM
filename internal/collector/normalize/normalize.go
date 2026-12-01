@@ -789,6 +789,40 @@ func FeodoAlert(ctx Context, meta model.RegistrySource, ev parse.FeodoItem) *mod
 	return &alert
 }
 
+// NetAPIIPAlert builds an alert for one address of the NetAPI honeypot IP
+// list, pinned to the capital of the address's country like FeodoAlert.
+func NetAPIIPAlert(ctx Context, meta model.RegistrySource, ev parse.NetAPIIPItem) *model.Alert {
+	publishedAt := parseDate(ev.Published)
+	if publishedAt.IsZero() {
+		publishedAt = ctx.Now
+	}
+	if !isFresh(ctx.Config, publishedAt, ctx.Now) {
+		return nil
+	}
+	alert := baseAlert(ctx, meta, ev.Title, ev.Link, ev.Title+"\n"+ev.Summary, publishedAt)
+	alert.Category = "cyber_advisory"
+	alert.Severity = "high"
+	if code := normalizeCountryCode(ev.Country); code != "" {
+		if gLat, gLng, _, ok := geocodeCountryCode(code); ok {
+			alert.Lat, alert.Lng = jitterCC(gLat, gLng, meta.Source.SourceID+":"+ev.IPAddress, "capital", code)
+			alert.EventGeoSource = "capital"
+			alert.EventGeoConfidence = eventGeoConfidence("capital")
+		}
+		if name := countryNameFromCode(code); name != "" {
+			alert.EventCountry = name
+		}
+		alert.EventCountryCode = code
+		alert.RegionTag = code
+	}
+	alert.Triage = score(ctx.Config, alert, FeedContext{
+		Summary:  ev.Summary,
+		Tags:     ev.Tags,
+		FeedType: meta.Type,
+	})
+	assignSubcategory(&alert, ev.Summary, ev.IPAddress, strings.Join(ev.Tags, " "))
+	return &alert
+}
+
 func StaticInterpolEntry(now time.Time) model.Alert {
 	return model.Alert{
 		AlertID:            "interpol-hub-static",

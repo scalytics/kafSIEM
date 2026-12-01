@@ -435,6 +435,31 @@
     }
   },
   {
+    "type": "netapi-ip-csv",
+    "source": {
+      "source_id": "netapi-honeypot-malware",
+      "authority_name": "NetAPI Honeypot Malware Hosts",
+      "country": "International",
+      "country_code": "INT",
+      "region": "International",
+      "authority_type": "private_sector",
+      "base_url": "https://netapi.com",
+      "scope": "international",
+      "is_curated": true,
+      "language_code": "en"
+    },
+    "feed_url": "https://netapi.com/api2/?method=compromised&dataset_type=ip&category=A&format=csv",
+    "category": "cyber_advisory",
+    "region_tag": "INT",
+    "lat": 50.0,
+    "lng": 10.0,
+    "max_items": 30,
+    "reporting": {
+      "label": "NetAPI attacker IP list",
+      "url": "https://netapi.com/compromised-ips/"
+    }
+  },
+  {
     "type": "un-sanctions-xml",
     "source": {
       "source_id": "un-sanctions",

@@ -1088,7 +1088,7 @@ func acceptForType(sourceType string) string {
 	case "kev-json", "fbi-wanted-json", "travelwarning-json", "bbk-mowas-json", "acled-json",
 		"usgs-geojson", "eonet-json", "gdelt-json", "feodo-json", "ucdp-json", "nvd-json":
 		return "application/json"
-	case "epss-csv", "urlhaus-csv":
+	case "epss-csv", "urlhaus-csv", "netapi-ip-csv":
 		return "text/csv, text/plain, application/gzip, */*;q=0.8"
 	case "un-sanctions-xml", "ofac-sdn-xml":
 		return "application/xml, text/xml;q=0.9, */*;q=0.8"
@@ -1162,7 +1162,7 @@ func typePriority(kind string) int {
 		return 5
 	case "interpol-red-json", "interpol-yellow-json", "fbi-wanted-json", "travelwarning-json", "travelwarning-atom", "bbk-mowas-json":
 		return 4
-	case "usgs-geojson", "eonet-json", "feodo-json", "gdelt-json", "ucdp-json", "urlhaus-csv", "un-sanctions-xml", "ofac-sdn-xml", "opensanctions-json":
+	case "usgs-geojson", "eonet-json", "feodo-json", "gdelt-json", "ucdp-json", "urlhaus-csv", "netapi-ip-csv", "un-sanctions-xml", "ofac-sdn-xml", "opensanctions-json":
 		return 4
 	case "rss":
 		return 3
@@ -1228,6 +1228,8 @@ func (r Runner) fetchSource(ctx context.Context, fetcher fetch.Fetcher, browser 
 		return r.fetchEPSS(ctx, fetcher, nctx, source)
 	case "urlhaus-csv":
 		return r.fetchURLhaus(ctx, fetcher, nctx, source)
+	case "netapi-ip-csv":
+		return r.fetchNetAPIIP(ctx, fetcher, nctx, source)
 	case "un-sanctions-xml":
 		return r.fetchUNSanctions(ctx, fetcher, nctx, source)
 	case "ofac-sdn-xml":
@@ -2222,6 +2224,25 @@ func (r Runner) fetchFeodo(ctx context.Context, fetcher fetch.Fetcher, nctx norm
 			break
 		}
 		alert := normalize.FeodoAlert(nctx, source, item)
+		if alert != nil {
+			out = append(out, *alert)
+		}
+	}
+	return out, nil
+}
+
+func (r Runner) fetchNetAPIIP(ctx context.Context, fetcher fetch.Fetcher, nctx normalize.Context, source model.RegistrySource) ([]model.Alert, error) {
+	body, err := fetcher.Text(ctx, source.FeedURL, source.FollowRedirects, "text/csv, text/plain, */*;q=0.8")
+	if err != nil {
+		return nil, err
+	}
+	items, err := parse.ParseNetAPIIPCSV(body, perSourceLimit(nctx.Config, source))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.Alert, 0, len(items))
+	for _, item := range items {
+		alert := normalize.NetAPIIPAlert(nctx, source, item)
 		if alert != nil {
 			out = append(out, *alert)
 		}
