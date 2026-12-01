@@ -82,3 +82,39 @@ func TestParseNetAPIIPCSVNoIPColumn(t *testing.T) {
 		t.Fatal("expected an error for a body without an ip column")
 	}
 }
+
+func TestParseNetAPIIPCSVTitleKeepsBotnetThreats(t *testing.T) {
+	body := []byte(`ip,first_seen,last_seen,category,top_threat,threats,country,asn,as_name,sensors
+5.6.7.8,2026-11-30T09:00:00Z,2026-11-30T10:00:00Z,A,malware-download,malware-download|mozi-botnet|ssh-bruteforce,,,,1
+5.6.7.10,2026-11-30T09:00:00Z,2026-11-30T09:10:00Z,A,mirai-loader,malware-download|mirai-loader|mozi-botnet,,,,1
+`)
+	items, err := ParseNetAPIIPCSV(body, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("expected 2 items, got %d", len(items))
+	}
+	// Threats that name a botnet family follow the top threat, the others stay out of the title.
+	if items[0].Title != "NetAPI malware-download, mozi-botnet host: 5.6.7.8" {
+		t.Errorf("unexpected title %q", items[0].Title)
+	}
+	if items[1].Title != "NetAPI mirai-loader, mozi-botnet host: 5.6.7.10" {
+		t.Errorf("unexpected title %q", items[1].Title)
+	}
+}
+
+func TestNetAPIThreatFamily(t *testing.T) {
+	cases := map[string]string{
+		"mirai-loader":     "mirai",
+		" Mozi-Botnet ":    "mozi",
+		"malware-download": "",
+		"malware-host":     "",
+		"":                 "",
+	}
+	for threat, want := range cases {
+		if got := NetAPIThreatFamily(threat); got != want {
+			t.Errorf("NetAPIThreatFamily(%q) = %q, want %q", threat, got, want)
+		}
+	}
+}

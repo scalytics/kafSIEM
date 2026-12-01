@@ -136,3 +136,113 @@ func TestApplyIncidentLinksSharedMalwareNetAPIAndAdvisory(t *testing.T) {
 		t.Fatalf("expected shared malware IP reason, got %#v", summaries[0].LinkReasons)
 	}
 }
+
+func TestApplyIncidentLinksSharedMalwareNetAPIFamilyOnly(t *testing.T) {
+	cases := []struct {
+		family        string
+		netapiTitle   string
+		advisoryTitle string
+	}{
+		{"mirai", "NetAPI mirai-loader host: 203.0.113.50", "New Mirai variant spreads through default Telnet passwords on home routers"},
+		{"mozi", "NetAPI mozi-botnet host: 198.51.100.7", "Mozi botnet resurfaces on unpatched IoT gateways"},
+	}
+	for _, tc := range cases {
+		// The advisory names the botnet but no address of the feed.
+		alerts := []model.Alert{
+			{
+				AlertID:   "netapi-1",
+				SourceID:  "netapi-honeypot-malware",
+				Title:     tc.netapiTitle,
+				Category:  "cyber_advisory",
+				Severity:  "high",
+				FirstSeen: "2026-11-30T10:00:00Z",
+				LastSeen:  "2026-11-30T10:00:00Z",
+			},
+			{
+				AlertID:   "cert-1",
+				SourceID:  "cert-a",
+				Title:     tc.advisoryTitle,
+				Category:  "cyber_advisory",
+				Severity:  "high",
+				FirstSeen: "2026-11-30T14:00:00Z",
+				LastSeen:  "2026-11-30T14:00:00Z",
+			},
+		}
+
+		_, summaries := ApplyIncidentLinks(alerts)
+		if len(summaries) != 1 {
+			t.Fatalf("%s: expected one malware incident, got %d", tc.family, len(summaries))
+		}
+		if !containsString(summaries[0].LinkReasons, "shared_malware:"+tc.family) {
+			t.Fatalf("%s: expected shared malware family reason, got %#v", tc.family, summaries[0].LinkReasons)
+		}
+		if !containsString(summaries[0].LinkReasons, "anchor:malware:"+tc.family) {
+			t.Fatalf("%s: expected malware anchor for the family, got %#v", tc.family, summaries[0].LinkReasons)
+		}
+	}
+}
+
+func TestMoziFamilyDoesNotMatchMozilla(t *testing.T) {
+	alerts := []model.Alert{
+		{
+			AlertID:   "netapi-1",
+			SourceID:  "netapi-honeypot-malware",
+			Title:     "NetAPI mozi-botnet host: 198.51.100.7",
+			Category:  "cyber_advisory",
+			Severity:  "high",
+			FirstSeen: "2026-11-30T10:00:00Z",
+			LastSeen:  "2026-11-30T10:00:00Z",
+		},
+		{
+			AlertID:   "cert-1",
+			SourceID:  "cert-a",
+			Title:     "Mozilla releases security updates for Firefox and Thunderbird",
+			Category:  "cyber_advisory",
+			Severity:  "high",
+			FirstSeen: "2026-11-30T14:00:00Z",
+			LastSeen:  "2026-11-30T14:00:00Z",
+		},
+	}
+	if iocs := extractMalwareIOCs(alerts[1]); containsString(iocs, "mozi") {
+		t.Fatalf("mozilla must not give the mozi family token, got %#v", iocs)
+	}
+	if _, summaries := ApplyIncidentLinks(alerts); len(summaries) != 0 {
+		t.Fatalf("expected no incident, got %#v", summaries)
+	}
+}
+
+func TestNetAPISecondaryBotnetThreatsGiveFamilyTokens(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	body := []byte(`ip,first_seen,last_seen,category,top_threat,threats,country,asn,as_name,sensors
+5.6.7.8,2026-11-30T09:00:00Z,2026-11-30T10:00:00Z,A,malware-download,malware-download|mozi-botnet,,,,1
+5.6.7.9,2026-11-30T09:00:00Z,2026-11-30T09:30:00Z,A,web-rce-download,mirai-loader|ssh-bruteforce|web-rce-download,,,,1
+5.6.7.10,2026-11-30T09:00:00Z,2026-11-30T09:10:00Z,A,mirai-loader,malware-download|mirai-loader|mozi-botnet,,,,1
+`)
+	items, err := parse.ParseNetAPIIPCSV(body, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"5.6.7.8":  {"mozi"},
+		"5.6.7.9":  {"mirai"},
+		"5.6.7.10": {"mirai", "mozi"},
+	}
+	if len(items) != len(want) {
+		t.Fatalf("expected %d items, got %d", len(want), len(items))
+	}
+	for _, item := range items {
+		alert := NetAPIIPAlert(Context{Config: config.Default(), Now: now}, netapiTestMeta(), item)
+		if alert == nil {
+			t.Fatalf("expected alert for %s", item.IPAddress)
+		}
+		iocs := extractMalwareIOCs(*alert)
+		if !containsString(iocs, item.IPAddress) {
+			t.Fatalf("%s: expected the ip token, got %#v", item.IPAddress, iocs)
+		}
+		for _, family := range want[item.IPAddress] {
+			if !containsString(iocs, family) {
+				t.Fatalf("%s: expected family token %q, got %#v", item.IPAddress, family, iocs)
+			}
+		}
+	}
+}

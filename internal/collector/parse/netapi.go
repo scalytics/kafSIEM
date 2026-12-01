@@ -29,6 +29,20 @@ type NetAPIIPItem struct {
 	LastSeen  string
 }
 
+// NetAPIThreatFamily maps the NetAPI attack types that name a botnet family to
+// that family; the other types (malware-download, malware-host, router
+// exploits ...) describe the technique and name no family.
+func NetAPIThreatFamily(threat string) string {
+	switch strings.ToLower(strings.TrimSpace(threat)) {
+	case "mirai-loader":
+		return "mirai"
+	case "mozi-botnet":
+		return "mozi"
+	default:
+		return ""
+	}
+}
+
 // ParseNetAPIIPCSV parses the NetAPI IP list in CSV format
 // (ip,first_seen,last_seen,category,top_threat,threats,country,asn,as_name,sensors).
 // Columns are taken by header name, rows without a valid IPv4 address are
@@ -111,16 +125,22 @@ func ParseNetAPIIPCSV(body []byte, limit int) ([]NetAPIIPItem, error) {
 			summary += ", attack types: " + strings.Join(threats, ", ")
 		}
 
+		// The title names the top threat and every other attack type that
+		// names a botnet family, so that IOC extraction sees all families.
+		titleThreats := []string{topThreat}
 		tags := []string{"netapi", "honeypot", topThreat}
 		for _, t := range threats {
 			if t != topThreat {
 				tags = append(tags, t)
+				if NetAPIThreatFamily(t) != "" {
+					titleThreats = append(titleThreats, t)
+				}
 			}
 		}
 
 		rows = append(rows, NetAPIIPItem{
 			FeedItem: FeedItem{
-				Title:     fmt.Sprintf("NetAPI %s host: %s", topThreat, ip),
+				Title:     fmt.Sprintf("NetAPI %s host: %s", strings.Join(titleThreats, ", "), ip),
 				Link:      "https://netapi.com/lookup-ip/" + ip + "/",
 				Published: published,
 				Summary:   summary,
