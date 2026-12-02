@@ -4,12 +4,86 @@
 package registry
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/scalytics/kafSIEM/internal/collector/model"
 	"github.com/scalytics/kafSIEM/internal/sourcedb"
 )
+
+func TestBundledRegistriesReplaceURLhausWithNetAPI(t *testing.T) {
+	for _, name := range []string{"source_registry.json", "curated_agencies.seed.json"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join("..", "..", "..", "registry", name)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var bundled []model.RegistrySource
+			if err := json.Unmarshal(data, &bundled); err != nil {
+				t.Fatal(err)
+			}
+			// Simulate an upgrade from a database with the old feed active.
+			db, err := sourcedb.Open(filepath.Join(t.TempDir(), "sources.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			found := false
+			for _, source := range bundled {
+				if source.Source.SourceID != "urlhaus-recent" {
+					continue
+				}
+				found = true
+				if source.PromotionStatus != "rejected" || source.RejectionReason == "" {
+					t.Fatal("URLhaus needs a rejection tombstone for existing databases")
+				}
+				source.PromotionStatus = "active"
+				source.RejectionReason = ""
+				if err := db.UpsertRegistrySources(t.Context(), []model.RegistrySource{source}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !found {
+				t.Fatal("missing URLhaus retirement entry")
+			}
+			if err := db.MergeRegistry(t.Context(), path); err != nil {
+				t.Fatal(err)
+			}
+			active, err := db.LoadActiveSources(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertNetAPIReplacement(t, active)
+			active, err = Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertNetAPIReplacement(t, active)
+		})
+	}
+}
+
+func assertNetAPIReplacement(t *testing.T, sources []model.RegistrySource) {
+	t.Helper()
+	found := false
+	for _, source := range sources {
+		if source.Source.SourceID == "urlhaus-recent" {
+			t.Fatal("retired URLhaus feed is still active")
+		}
+		if source.Source.SourceID == "netapi-honeypot-malware" {
+			found = true
+			if source.Type != "netapi-ip-csv" {
+				t.Fatalf("unexpected NetAPI type: %s", source.Type)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("NetAPI replacement is not active")
+	}
+}
 
 func TestLoadRegistryDeduplicatesAndNormalizes(t *testing.T) {
 	dir := t.TempDir()

@@ -704,6 +704,11 @@ func (r Runner) syncRegistrySeed(ctx context.Context, cfg config.Config) error {
 }
 
 func (r Runner) writeProgressSnapshot(ctx context.Context, cfg config.Config, freshAlerts []model.Alert, previousAlerts []model.Alert, sourceHealth []model.SourceHealthEntry, previousSourceHealth []model.SourceHealthEntry, totalRegistrySources int) {
+	// Workers publish through staging; partial snapshots would overwrite the
+	// merge process's shared alerts and incident state.
+	if collectorRole(cfg) != "all" {
+		return
+	}
 	// Merge fresh alerts with previous state so the dashboard never goes
 	// blank during a sweep. Previous alerts that aren't in the fresh batch
 	// are carried forward as-is — but only for sources that haven't been
@@ -903,15 +908,15 @@ func filterSourcesForRole(cfg config.Config, sources []model.RegistrySource) []m
 				out = append(out, s)
 			}
 		case "api-ucdp":
-			if strings.EqualFold(strings.TrimSpace(s.Type), "ucdp") {
+			if strings.EqualFold(strings.TrimSpace(s.Type), "ucdp-json") {
 				out = append(out, s)
 			}
 		case "api-acled":
-			if strings.EqualFold(strings.TrimSpace(s.Type), "acled") {
+			if strings.EqualFold(strings.TrimSpace(s.Type), "acled-json") {
 				out = append(out, s)
 			}
 		case "api-gdelt":
-			if strings.EqualFold(strings.TrimSpace(s.Type), "gdelt") {
+			if strings.EqualFold(strings.TrimSpace(s.Type), "gdelt-json") {
 				out = append(out, s)
 			}
 		default:
