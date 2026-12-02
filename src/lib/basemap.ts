@@ -5,6 +5,8 @@
  */
 
 import L from "leaflet";
+import { setWorkerUrl } from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -15,6 +17,9 @@ export const OPENFREEMAP_ATTRIBUTION =
 export const MAP_MAX_ZOOM = 18;
 
 export function addDarkBasemap(map: L.Map): L.Layer {
+  // Vite must bundle the v6 worker explicitly; runtime-relative lookup targets
+  // a missing asset after the main MapLibre module is bundled into a chunk.
+  setWorkerUrl(maplibreWorkerUrl);
   if (!Number.isFinite(map.getMaxZoom())) {
     map.setMaxZoom(MAP_MAX_ZOOM);
   }
