@@ -6,6 +6,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import L from "leaflet";
+import { setWorkerUrl } from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import caddyfile from "../../docker/Caddyfile?raw";
 import globeSource from "../components/GlobeView.tsx?raw";
 import mobileSource from "../mobile/MobileMapView.tsx?raw";
@@ -24,6 +26,8 @@ vi.mock("@maplibre/maplibre-gl-leaflet", () => ({
     },
   }),
 }));
+
+vi.mock("maplibre-gl", () => ({ setWorkerUrl: vi.fn() }));
 
 describe("basemap", () => {
   it("uses OpenFreeMap dark vector style, not CARTO raster tiles", () => {
@@ -55,6 +59,8 @@ describe("basemap", () => {
     const map = L.map(el, { center: [0, 0], zoom: 3 });
     expect(Number.isFinite(map.getMaxZoom())).toBe(false);
     addDarkBasemap(map);
+    expect(setWorkerUrl).toHaveBeenCalledExactlyOnceWith(maplibreWorkerUrl);
+    expect(maplibreWorkerUrl).toContain("maplibre-gl-worker");
     expect(map.getMaxZoom()).toBe(MAP_MAX_ZOOM);
     map.remove();
     el.remove();
