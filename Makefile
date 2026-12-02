@@ -2,8 +2,11 @@ SHELL := /bin/bash
 
 NODE_VERSION := 25.8.1
 NPM_VERSION := 11.11.0
-GO_VERSION := 1.26.10
-GO_COVERAGE_THRESHOLD ?= 45
+GO_VERSION := 1.27.4
+GO_COVERAGE_THRESHOLD ?= 80
+# Keep third-party Go files under node_modules out of repository checks.
+GO_PACKAGES := ./api/... ./cmd/... ./internal/...
+GO_COVER_PACKAGES := ./api/...,./cmd/...,./internal/...
 GO_COVER_PROFILE ?= .tmp/go-coverage.out
 GO_COVER_REPORT ?= .tmp/go-coverage.txt
 GOCACHE_DIR ?= $(CURDIR)/.tmp/go-build-cache
@@ -112,22 +115,22 @@ go-fmt-check: ## Fail if Go files are not formatted
 
 go-test: ## Run Go tests
 	@mkdir -p $(GOCACHE_DIR) $(GOMODCACHE_DIR)
-	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go test ./...
+	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go test $(GO_PACKAGES)
 
 go-race: ## Run Go race detector
 	@mkdir -p $(GOCACHE_DIR) $(GOMODCACHE_DIR)
-	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go test -race ./...
+	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go test -race $(GO_PACKAGES)
 
 go-cover: ## Enforce Go coverage threshold
 	@mkdir -p .tmp $(GOCACHE_DIR) $(GOMODCACHE_DIR)
-	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go test -covermode=atomic -coverprofile=$(GO_COVER_PROFILE) ./...
+	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go test -coverpkg=$(GO_COVER_PACKAGES) -covermode=atomic -coverprofile=$(GO_COVER_PROFILE) $(GO_PACKAGES)
 	GOCACHE=$(GOCACHE_DIR) go tool cover -func=$(GO_COVER_PROFILE) | tee $(GO_COVER_REPORT)
 	@coverage=$$(GOCACHE=$(GOCACHE_DIR) go tool cover -func=$(GO_COVER_PROFILE) | awk '/^total:/ {gsub("%","",$$3); print $$3}'); \
 	awk -v coverage="$$coverage" -v threshold="$(GO_COVERAGE_THRESHOLD)" 'BEGIN { if (coverage + 0 < threshold + 0) { printf("coverage %.1f%% is below threshold %.1f%%\n", coverage, threshold); exit 1 } }'
 
 go-vet: ## Run go vet
 	@mkdir -p $(GOCACHE_DIR) $(GOMODCACHE_DIR)
-	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go vet ./...
+	GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go vet $(GO_PACKAGES)
 
 docker-build: ## Build the Docker image with buildx
 	docker buildx build --builder $(BUILDER) --load -t $(DOCKER_IMAGE):$(IMAGE_TAG) .
@@ -244,7 +247,7 @@ go-codeql: ## Run CodeQL CLI locally for Go
 	codeql database create $(CODEQL_GO_DB) \
 		--language=go \
 		--source-root=. \
-		--command="env GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go build ./cmd/kafsiem-collector"
+		--command="env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOCACHE=$(GOCACHE_DIR) GOMODCACHE=$(GOMODCACHE_DIR) go build -buildvcs=false ./cmd/..."
 	codeql database analyze $(CODEQL_GO_DB) \
 		codeql/go-queries:codeql-suites/go-security-and-quality.qls \
 		--ram=$(CODEQL_RAM_MB) \

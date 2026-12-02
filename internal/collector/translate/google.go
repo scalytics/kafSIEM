@@ -63,6 +63,9 @@ func toEnglish(ctx context.Context, client *fetch.Client, text string) (string, 
 	if err := json.Unmarshal(body, &doc); err != nil {
 		return text, fmt.Errorf("decode translate response: %w", err)
 	}
+	if len(doc) == 0 {
+		return text, nil
+	}
 	first, ok := doc[0].([]any)
 	if !ok {
 		return text, nil

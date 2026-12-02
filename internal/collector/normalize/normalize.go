@@ -1353,12 +1353,13 @@ func inferSubcategory(category string, text string) string {
 		}
 	case "logistics_incident":
 		switch {
+		// Check aviation first: "airport closure" also contains "port closure".
+		case containsAny(lower, "airport", "runway", "flight suspension", "airspace"):
+			return "aviation_disruption"
 		case containsAny(lower, "port closed", "port closure", "port disruption", "terminal"):
 			return "port_disruption"
 		case containsAny(lower, "rail", "train derail", "derailment", "track closure"):
 			return "rail_disruption"
-		case containsAny(lower, "airport", "runway", "flight suspension", "airspace"):
-			return "aviation_disruption"
 		default:
 			return "supply_chain_disruption"
 		}

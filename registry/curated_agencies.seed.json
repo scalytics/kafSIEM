@@ -384,6 +384,8 @@
   },
   {
     "type": "urlhaus-csv",
+    "promotion_status": "rejected",
+    "rejection_reason": "Keyless URLhaus downloads retired; replaced by netapi-honeypot-malware",
     "source": {
       "source_id": "urlhaus-recent",
       "authority_name": "URLhaus Malware URLs",

@@ -188,7 +188,11 @@ make docker-build
 
 Node `26.7.0` and npm `11.19.0` are pinned in `package.json`, `.nvmrc`, and
 `.node-version`. The Go collector powers scheduled feed refresh, Docker
-runtime, and local collection commands.
+runtime, and local collection commands and requires Go `1.27.4` or newer.
+
+`make go-cover` enforces at least 80% statement coverage across all repository
+Go packages, including commands. Integration tests count toward the packages
+they exercise; third-party code in `node_modules` is excluded.
 
 Local workflows (`make help` for the full list):
 
@@ -197,6 +201,7 @@ Local workflows (`make help` for the full list):
 | OSINT relations demo (fixtures) | `make demo-osint` |
 | Full local stack (live collector + API) | `make dev-start` → `http://localhost:8080` |
 | Go collector tests | `make go-test` |
+| Go race detector and coverage gate | `make go-race go-cover` |
 | Full CI gate | `make ci` or `make commit-check` |
 
 Browse corroborated clusters: header **Relations** → filter by attack type
