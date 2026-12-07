@@ -1,7 +1,7 @@
 # Dev-only: expects pre-built binary at .tmp/kafsiem-collector
 # and registry/cities500.txt (download once via make dev-geonames).
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates
 
