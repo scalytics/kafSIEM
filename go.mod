@@ -15,7 +15,7 @@ require (
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	golang.org/x/net v0.63.0
 	gopkg.in/yaml.v3 v3.0.1
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
