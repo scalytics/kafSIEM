@@ -7,8 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import "leaflet.markercluster";
-import "leaflet.markercluster/dist/MarkerCluster.css";
+import { createAlertClusters, type AlertClusterClick } from "@/lib/alert-clusters";
 import type { Alert } from "@/types/alert";
 import { isIncidentAnchor } from "@/lib/incident-links";
 import { countryCentroid } from "@/lib/country-centroids";
@@ -157,7 +156,7 @@ export function GlobeView({
   const mapRef = useRef<L.Map | null>(null);
   const previewLayerRef = useRef<L.LayerGroup | null>(null);
   const focusSourceLayerRef = useRef<L.LayerGroup | null>(null);
-  const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+  const clusterRef = useRef<ReturnType<typeof createAlertClusters> | null>(null);
   const markerLookup = useRef<Map<string, L.CircleMarker>>(new Map());
   const markerAlertLookup = useRef<Map<number, Alert>>(new Map());
   const overlayLayers = useRef<Map<OverlayId, L.LayerGroup>>(new Map());
@@ -657,23 +656,7 @@ export function GlobeView({
       .addAttribution(OPENFREEMAP_ATTRIBUTION)
       .addTo(map);
 
-    const cluster = L.markerClusterGroup({
-      maxClusterRadius: 45,
-      spiderfyOnMaxZoom: false,
-      zoomToBoundsOnClick: false,
-      showCoverageOnHover: false,
-      iconCreateFunction(c) {
-        const count = c.getChildCount();
-        let size: "small" | "medium" | "large" = "small";
-        if (count >= 100) size = "large";
-        else if (count >= 30) size = "medium";
-        return L.divIcon({
-          html: `<span>${count}</span>`,
-          className: `siem-cluster siem-cluster-${size}`,
-          iconSize: L.point(36, 36),
-        });
-      },
-    });
+    const cluster = createAlertClusters(45);
 
     map.addLayer(cluster);
     mapRef.current = map;
@@ -788,12 +771,12 @@ export function GlobeView({
       }
     };
 
-    const onClusterClick = (e: L.LeafletEvent & { layer?: L.MarkerCluster }) => {
+    const onClusterClick = (e: AlertClusterClick) => {
       const cl = e.layer;
       if (!cl) return;
       closeClusterList();
 
-      const childAlerts: Alert[] = (cl.getAllChildMarkers() as L.Layer[])
+      const childAlerts: Alert[] = cl.getAllChildMarkers()
         .map((m: L.Layer) => markerAlertLookup.current.get(L.Util.stamp(m)))
         .filter((a): a is Alert => Boolean(a))
         .sort((a: Alert, b: Alert) => {
