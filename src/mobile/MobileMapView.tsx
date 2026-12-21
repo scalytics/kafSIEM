@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import "leaflet.markercluster";
-import "leaflet.markercluster/dist/MarkerCluster.css";
+import { createAlertClusters, type AlertClusterClick } from "@/lib/alert-clusters";
 import { Layers, Check, ExternalLink } from "lucide-react";
 import type { Alert } from "@/types/alert";
 import { severityHex } from "@/lib/theme";
@@ -40,7 +39,7 @@ interface Props {
 export function MobileMapView({ alerts, regionFilter, onSelectAlert }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+  const clusterRef = useRef<ReturnType<typeof createAlertClusters> | null>(null);
   const markerAlertMap = useRef<Map<number, Alert>>(new Map());
   const overlayLayers = useRef<Map<OverlayId, L.LayerGroup>>(new Map());
   const [layerPickerOpen, setLayerPickerOpen] = useState(false);
@@ -91,29 +90,13 @@ export function MobileMapView({ alerts, regionFilter, onSelectAlert }: Props) {
       .addAttribution(OPENFREEMAP_ATTRIBUTION)
       .addTo(map);
 
-    const cluster = L.markerClusterGroup({
-      maxClusterRadius: 50,
-      spiderfyOnMaxZoom: false,
-      zoomToBoundsOnClick: false,
-      showCoverageOnHover: false,
-      iconCreateFunction(c) {
-        const count = c.getChildCount();
-        let size: "small" | "medium" | "large" = "small";
-        if (count >= 100) size = "large";
-        else if (count >= 30) size = "medium";
-        return L.divIcon({
-          html: `<span>${count}</span>`,
-          className: `siem-cluster siem-cluster-${size}`,
-          iconSize: L.point(36, 36),
-        });
-      },
-    });
+    const cluster = createAlertClusters(50);
 
     // Cluster tap → show alert list sheet
-    cluster.on("clusterclick", (e: L.LeafletEvent & { layer?: L.MarkerCluster }) => {
+    cluster.on("clusterclick", (e: AlertClusterClick) => {
       const cl = e.layer;
       if (!cl) return;
-      const childAlerts = (cl.getAllChildMarkers() as L.Layer[])
+      const childAlerts = cl.getAllChildMarkers()
         .map((m) => markerAlertMap.current.get(L.Util.stamp(m)))
         .filter((a): a is Alert => Boolean(a))
         .sort((a, b) => {
