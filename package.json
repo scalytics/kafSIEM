@@ -39,7 +39,7 @@
     "leaflet": "^1.9.4",
     "leaflet.heat": "^1.0.1",
     "leaflet.markercluster": "^2.0.0",
-    "lucide-react": "^1.87.0",
+    "lucide-react": "^1.94.0",
     "maplibre-gl": "^6.22.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.1",
